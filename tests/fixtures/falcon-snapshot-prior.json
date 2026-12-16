@@ -1,0 +1,19 @@
+{
+  "sprint": {
+    "id": 5000,
+    "name": "Falcon Sprint 24",
+    "number": 24,
+    "state": "closed",
+    "start": "2026-11-04",
+    "end": "2026-11-18"
+  },
+  "issues": [
+    { "key": "XX99-10", "rank": 0, "epic": "[Game A] Older", "status": "Done", "status_category": "done", "summary": "Old task" }
+  ],
+  "bug_window": { "from": "2026-11-19", "to": "2026-11-25", "jql": "project = XX99 AND issuetype = Bug" },
+  "bugs": [],
+  "qat_weeks": [],
+  "status_as_of": null,
+  "previous_report": null,
+  "collected_at": "2026-11-18"
+}
