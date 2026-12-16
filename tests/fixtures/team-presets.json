@@ -1,0 +1,343 @@
+{
+  "format": "sprint-report-team-presets",
+  "version": 1,
+  "presets": [
+    {
+      "id": "falcon",
+      "name": "Falcon (XX99)",
+      "project_keys": [
+        "XX99"
+      ],
+      "params": {
+        "title_prefix": "[QA]"
+      },
+      "config": {
+        "team": {
+          "key": "falcon",
+          "name": "Team Falcon",
+          "title_template": "Team Falcon Sprint {n} Test Report"
+        },
+        "confluence": {
+          "base_url": "https://demo-team.atlassian.net",
+          "space_key": "ENG",
+          "parent_folder_id": "100003",
+          "qat_page_id": "100002",
+          "qat_page_url": "https://demo-team.atlassian.net/wiki/spaces/ENG/pages/100002/QAT-weekly",
+          "roadmap_url": "https://roadmap.example.test/falcon",
+          "devs_part_anchor": "devs-part"
+        },
+        "jira": {
+          "base_url": "https://demo-team.atlassian.net",
+          "projects": [
+            "XX99"
+          ],
+          "sprint_name_template": "Falcon Sprint {n}",
+          "boards": [
+            {
+              "id": 42,
+              "name": "Falcon Board",
+              "url": "https://demo-team.atlassian.net/jira/software/c/projects/XX99/boards/42"
+            }
+          ],
+          "sprint_field": "customfield_10020",
+          "finished_statuses": [
+            "PASSED",
+            "Done",
+            "Cancelled",
+            "MERGED"
+          ]
+        },
+        "schedule": {
+          "qa_start_offset_days": 1,
+          "qa_end_offset_days": 7,
+          "qa_end_weekday": "Wednesday"
+        },
+        "bugs": {
+          "issue_type": "Bug",
+          "reporters": [
+            {
+              "name": "Alice Example",
+              "account_id": "acct-alice"
+            },
+            {
+              "name": "Bob Example",
+              "account_id": "acct-bob"
+            }
+          ],
+          "exclude_reporters": [
+            "Automation for Jira"
+          ]
+        },
+        "unmapped_epic_groups": {
+          "enabled": true,
+          "colors": [
+            "#b3f5ff",
+            "#e3fcef"
+          ]
+        },
+        "other_group": {
+          "header": "Other",
+          "color": "#f4f5f7"
+        },
+        "review_panel": false,
+        "qa_devices": {
+          "header_template": "Device tested for one hour / {game}",
+          "default_game": "(game TBD)",
+          "devices": [
+            "Mobile iOS",
+            "Desktop"
+          ]
+        },
+        "time_zone": "UTC",
+        "games": [
+          {
+            "header": "Game A",
+            "color": "#b3d4ff",
+            "epic_prefixes": [
+              "[Game A]"
+            ]
+          },
+          {
+            "header": "Game B",
+            "color": "#abf5d1",
+            "epic_prefixes": [
+              "[Game B]"
+            ]
+          }
+        ],
+        "group_display_order": [
+          "Game A",
+          "Game B",
+          "Other"
+        ],
+        "layout": {
+          "sprint_cell": "{name}",
+          "roadmap_title": "Roadmap",
+          "ref_label": "Ref: ",
+          "qa_devices": true
+        },
+        "deployment": {
+          "fill_frontend": false,
+          "be_show_versions": true,
+          "be_rowspan": "all",
+          "headers": [
+            "Repository",
+            "Dev Sprint Hash",
+            "QA Sprint Hash",
+            "Note"
+          ],
+          "labels": {
+            "be": "BE",
+            "fe": "FE",
+            "translation": "Translation"
+          },
+          "be_rows": [
+            "api-service",
+            "worker-service"
+          ],
+          "fe_rows": [
+            {
+              "label": "game-a-web",
+              "repo": "example-org/game-a-web"
+            },
+            {
+              "label": "game-b-web",
+              "repo": "example-org/game-b-web"
+            }
+          ],
+          "translation": {
+            "repo": "example-org/strings-repo",
+            "env": "QAT",
+            "rows": [
+              "game-a",
+              "game-b",
+              "shared"
+            ],
+            "folders": {
+              "game-a": "game-a",
+              "game-b": "game-b",
+              "game-b-alt": "game-b",
+              "shared": "shared"
+            }
+          },
+          "special_process": false,
+          "github": {
+            "owner": "example-org",
+            "tolgee_repo": "strings-repo",
+            "branch": "main",
+            "env": "CIT"
+          }
+        }
+      }
+    },
+    {
+      "id": "hawk",
+      "name": "Hawk (XX98)",
+      "project_keys": [
+        "XX98"
+      ],
+      "params": {
+        "title_prefix": "[QA]"
+      },
+      "config": {
+        "team": {
+          "key": "hawk",
+          "name": "Team Hawk",
+          "title_template": "Team Hawk Sprint {n2} Test Report"
+        },
+        "confluence": {
+          "base_url": "https://demo-team.atlassian.net",
+          "space_key": "ENG",
+          "parent_folder_id": "100004",
+          "qat_page_id": "100002",
+          "qat_page_url": "https://demo-team.atlassian.net/wiki/spaces/ENG/pages/100002/QAT-weekly",
+          "roadmap_url": "https://roadmap.example.test/falcon",
+          "devs_part_anchor": "devs-part"
+        },
+        "jira": {
+          "base_url": "https://demo-team.atlassian.net",
+          "projects": [
+            "XX98"
+          ],
+          "sprint_name_template": "Hawk Sprint {n}",
+          "boards": [
+            {
+              "id": 43,
+              "name": "Hawk Board",
+              "url": "https://demo-team.atlassian.net/jira/software/c/projects/XX98/boards/43"
+            }
+          ],
+          "sprint_field": "customfield_10020",
+          "finished_statuses": [
+            "PASSED",
+            "Done",
+            "Cancelled",
+            "MERGED"
+          ]
+        },
+        "schedule": {
+          "qa_start_offset_days": 1,
+          "qa_end_offset_days": 7,
+          "qa_end_weekday": "Wednesday"
+        },
+        "bugs": {
+          "issue_type": "Bug",
+          "reporters": [
+            {
+              "name": "Alice Example",
+              "account_id": "acct-alice"
+            },
+            {
+              "name": "Bob Example",
+              "account_id": "acct-bob"
+            }
+          ],
+          "exclude_reporters": [
+            "Automation for Jira"
+          ]
+        },
+        "unmapped_epic_groups": {
+          "enabled": true,
+          "colors": [
+            "#b3f5ff",
+            "#e3fcef"
+          ]
+        },
+        "other_group": {
+          "header": "Other",
+          "color": "#f4f5f7"
+        },
+        "review_panel": false,
+        "qa_devices": {
+          "header_template": "Device tested for one hour / {game}",
+          "default_game": "(game TBD)",
+          "devices": [
+            "Mobile iOS",
+            "Desktop"
+          ]
+        },
+        "time_zone": "UTC",
+        "games": [
+          {
+            "header": "Game A",
+            "color": "#b3d4ff",
+            "epic_prefixes": [
+              "[Game A]"
+            ]
+          },
+          {
+            "header": "Game B",
+            "color": "#abf5d1",
+            "epic_prefixes": [
+              "[Game B]"
+            ]
+          }
+        ],
+        "group_display_order": [
+          "Game A",
+          "Game B",
+          "Other"
+        ],
+        "layout": {
+          "sprint_cell": "{n}",
+          "roadmap_title": "Product Roadmap",
+          "ref_label": "",
+          "qa_devices": false
+        },
+        "deployment": {
+          "fill_frontend": false,
+          "be_show_versions": true,
+          "be_rowspan": "dev",
+          "headers": [
+            "Repository",
+            "Dev Sprint Tag",
+            "QA Sprint Tag",
+            "Note"
+          ],
+          "labels": {
+            "be": "BE",
+            "fe": "FE",
+            "translation": "Strings"
+          },
+          "be_rows": [
+            "api-service",
+            "worker-service"
+          ],
+          "fe_rows": [
+            {
+              "label": "game-a-web",
+              "repo": "example-org/game-a-web"
+            },
+            {
+              "label": "game-b-web",
+              "repo": "example-org/game-b-web"
+            }
+          ],
+          "translation": {
+            "repo": "example-org/strings-repo",
+            "env": "QAT",
+            "rows": [
+              "game-a",
+              "game-b",
+              "shared"
+            ],
+            "folders": {
+              "game-a": "game-a",
+              "game-b": "game-b",
+              "game-b-alt": "game-b",
+              "shared": "shared"
+            }
+          },
+          "special_process": true,
+          "github": {
+            "owner": "example-org",
+            "tolgee_repo": "strings-repo",
+            "branch": "main",
+            "env": "CIT"
+          },
+          "be_date_prefix": "Date: "
+        }
+      }
+    }
+  ]
+}

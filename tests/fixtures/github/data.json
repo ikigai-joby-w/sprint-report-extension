@@ -1,0 +1,12 @@
+{
+  "cit_folders": ["game-a", "game-b", "shared"],
+  "commits": {
+    "game-a": [["aa11bb22cc33dd44ee55ff6677889900aabbccdd", "sync CIT/game-a/20260101-1 from S3", "2026-01-01T10:00:00Z"]],
+    "game-b": [["bb22cc33dd44ee55ff6677889900aabbccdd11", "sync CIT/game-b/20260102-2 from S3", "2026-01-02T10:00:00Z"]],
+    "shared": [["cc33dd44ee55ff6677889900aabbccdd1122", "sync CIT/shared/20260103-3 from S3", "2026-01-03T10:00:00Z"]]
+  },
+  "releases": {
+    "example-org/game-a-web": [["3.1.0", false, false], ["3.0.0", false, false]],
+    "example-org/game-b-web": [["1.5.0", false, false]]
+  }
+}

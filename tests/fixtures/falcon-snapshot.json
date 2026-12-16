@@ -1,0 +1,29 @@
+{
+  "sprint": {
+    "id": 5001,
+    "name": "Falcon Sprint 26",
+    "number": 26,
+    "state": "active",
+    "start": "2026-11-18",
+    "end": "2026-12-02"
+  },
+  "issues": [
+    { "key": "XX99-1", "rank": 0, "epic": "[Game A] Feature one", "status": "In Progress", "status_category": "indeterminate", "summary": "Task one" },
+    { "key": "XX99-2", "rank": 1, "epic": "[Game B] Feature two", "status": "PASSED", "status_category": "done", "summary": "Task two" },
+    { "key": "XX99-3", "rank": 2, "epic": "[Game Z] Extra", "status": "To Do", "status_category": "new", "summary": "Unmapped epic" }
+  ],
+  "bug_window": {
+    "from": "2026-12-03",
+    "to": "2026-12-09",
+    "jql": "project in (XX99) AND issuetype = Bug AND created >= \"2026-12-03\" AND created < \"2026-12-10\" AND reporter in (\"acct-alice\", \"acct-bob\")"
+  },
+  "bugs": [],
+  "qat_weeks": [
+    { "date": "2026-11-23", "placeholder": false },
+    { "date": "2026-11-30", "placeholder": false }
+  ],
+  "qat_week": { "date": "2026-11-30", "placeholder": false },
+  "status_as_of": { "finished_keys": ["XX99-1"] },
+  "previous_report": null,
+  "collected_at": "2026-12-02"
+}
