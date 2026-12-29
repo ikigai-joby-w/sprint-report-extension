@@ -1,0 +1,8 @@
+{
+  "qat_weeks": [
+    { "date": "2026-11-23", "placeholder": false, "versions": { "api-service": "1.0.0", "worker-service": "2.0.0" } },
+    { "date": "2026-11-30", "placeholder": false, "versions": { "api-service": "1.0.1", "worker-service": "2.0.1" } }
+  ],
+  "prev_deployment_keys": ["BE api-service", "FE game-a-web", "Translation game-a"],
+  "prev_game_device": "GAME B DEMO"
+}

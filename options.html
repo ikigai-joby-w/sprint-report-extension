@@ -1,0 +1,149 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sprint Test Report — team presets</title><link rel="stylesheet" href="styles.css">
+<style> main { max-width: 980px; margin: 0 auto; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; } textarea.tall { min-height: 120px; } #json { min-height: 340px; } </style>
+</head><body>
+<header><span>Sprint Test Report — team presets</span><span class="pill" id="status" style="background:#fff"></span></header>
+<main>
+  <div class="row">
+    <div><label for="preset">Preset</label><select id="preset"></select></div>
+    <div class="shrink"><label>&nbsp;</label>
+      <button id="save" class="primary">Save</button> <button id="saveAs">Save as new…</button>
+      <button id="del">Delete / reset</button> <button id="export">Export all</button> <button id="import">Import</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden></div>
+  </div>
+  <div id="msg"></div>
+
+  <fieldset><legend>Team presets from Confluence</legend>
+    <p class="hint">Paste the URL of a Confluence page that contains a JSON code block (<code>sprint-report-team-presets</code>). See <code>docs/team-presets.md</code>.</p>
+    <label for="teamPresetsUrl">Team presets page URL</label>
+    <input type="url" id="teamPresetsUrl" placeholder="https://your-site.atlassian.net/wiki/spaces/…/pages/…/Team+presets" style="width:100%">
+    <button type="button" id="saveTeamUrl" class="primary">Save URL and reload presets</button>
+  </fieldset>
+
+  <fieldset><legend>Team &amp; Jira</legend>
+    <div class="grid">
+      <div><label>Preset name</label><input type="text" data-p="name"></div>
+      <div><label>LG project keys (comma; first = board picker match; all are queried)</label><input type="text" data-p="project_keys" data-t="csv"></div>
+      <div><label>Team cell ("Team" row)</label><input type="text" data-c="team.name"></div>
+      <div><label>Title template ({n} number, {n2} zero-padded)</label><input type="text" data-c="team.title_template"></div>
+      <div><label>Jira projects in JQL (comma)</label><input type="text" data-c="jira.projects" data-t="csv"></div>
+      <div><label>Sprint name pattern ({n})</label><input type="text" data-c="jira.sprint_name_template"></div>
+      <div><label>Board id (sprints come from this board)</label><input type="number" data-c="jira.boards.0.id" data-t="num"></div>
+      <div><label>Board name (Ref line)</label><input type="text" data-c="jira.boards.0.name"></div>
+      <div><label>Board URL (Ref line)</label><input type="url" data-c="jira.boards.0.url"></div>
+      <div><label>Finished statuses (comma; plus anything in category Done)</label><input type="text" data-c="jira.finished_statuses" data-t="csv"></div>
+    </div>
+    <label>Extra Ref-line boards — one per line: name | url</label><textarea data-c="jira.boards" data-t="extraBoards"></textarea>
+  </fieldset>
+
+  <fieldset><legend>Confluence</legend>
+    <div class="grid">
+      <div><label>Space key</label><input type="text" data-c="confluence.space_key"></div>
+      <div><label>Parent folder / page id (new drafts go here)</label><input type="text" data-c="confluence.parent_folder_id"></div>
+      <div><label>Back End weekly QAT page id</label><input type="text" data-c="confluence.qat_page_id"></div>
+      <div><label>Back End weekly QAT page URL</label><input type="url" data-c="confluence.qat_page_url"></div>
+      <div><label>Roadmap URL</label><input type="url" data-c="confluence.roadmap_url"></div>
+      <div><label>Devs Part anchor name</label><input type="text" data-c="confluence.devs_part_anchor"></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Schedule (QA sprint window)</legend>
+    <div class="grid3">
+      <div><label>QA start = RD end + days</label><input type="number" data-c="schedule.qa_start_offset_days" data-t="num"></div>
+      <div><label>QA end = RD end + days</label><input type="number" data-c="schedule.qa_end_offset_days" data-t="num"></div>
+      <div><label>…rolled forward to weekday</label><select data-c="schedule.qa_end_weekday">
+        <option value="">(no roll)</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Games (Unfinished groups)</legend>
+    <div class="hint">First matching epic prefix wins (case-insensitive "starts with"), so put longer prefixes first. Prefixes separated by ";".</div>
+    <table class="games"><thead><tr><th style="width:32%">Header</th><th style="width:12%">Colour</th><th>Epic prefixes</th><th style="width:90px"></th></tr></thead><tbody id="games"></tbody></table>
+    <div class="btns"><button id="addGame">+ Game</button></div>
+    <label>Display order — one header per line (empty = games order, then Other)</label><textarea data-c="group_display_order" data-t="lines"></textarea>
+    <div class="grid3">
+      <div><label class="inline"><input type="checkbox" data-c="unmapped_epic_groups.enabled" data-t="bool"> Own group for unmapped "[Game]" epics</label></div>
+      <div><label>Unmapped group colours (comma)</label><input type="text" data-c="unmapped_epic_groups.colors" data-t="csv"></div>
+      <div><label>Other group header / colour</label><div class="row"><input type="text" data-c="other_group.header"><input type="text" data-c="other_group.color"></div></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Bugs</legend>
+    <div class="grid">
+      <div><label>QA reporters — one per line: Name | accountId</label><textarea data-c="bugs.reporters" data-t="reporters"></textarea></div>
+      <div><label>Exclude reporters (comma)</label><input type="text" data-c="bugs.exclude_reporters" data-t="csv">
+        <label>Issue type</label><input type="text" data-c="bugs.issue_type"></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Page layout</legend>
+    <div class="grid3">
+      <div><label>"Sprint" cell ({name} or {n})</label><input type="text" data-c="layout.sprint_cell"></div>
+      <div><label>Roadmap title</label><input type="text" data-c="layout.roadmap_title"></div>
+      <div><label>Board line label ("Ref: ", "Source: ", empty = none)</label><input type="text" data-c="layout.ref_label"></div>
+    </div>
+    <label class="inline"><input type="checkbox" data-c="layout.qa_devices" data-t="bool"> Device table under "QA comment"</label>
+    <label class="inline"><input type="checkbox" data-c="review_panel" data-t="bool"> "Needs review" panel (default for this team)</label>
+    <div class="grid">
+      <div><label>Device header template ({game} = previous report's game)</label><input type="text" data-c="qa_devices.header_template"></div>
+      <div><label>Devices (comma)</label><input type="text" data-c="qa_devices.devices" data-t="csv"></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Deployment Information</legend>
+    <div class="grid">
+      <div><label>Column headers (4, comma)</label><input type="text" data-c="deployment.headers" data-t="csv"></div>
+      <div><label>Row labels: BE / FE / Translation (empty = name only)</label><div class="row">
+        <input type="text" data-c="deployment.labels.be"><input type="text" data-c="deployment.labels.fe"><input type="text" data-c="deployment.labels.translation"></div></div>
+    </div>
+    <div class="grid3">
+      <div><label>BE rows (one per line)</label><textarea class="tall" data-c="deployment.be_rows" data-t="lines"></textarea></div>
+      <div><label>FE rows (one per line)</label><textarea class="tall" data-c="deployment.fe_rows" data-t="feRows"></textarea></div>
+      <div><label>Translation / Tolgee rows (one per line)</label><textarea class="tall" data-c="deployment.translation.rows" data-t="lines"></textarea></div>
+    </div>
+    <div class="grid3">
+      <div><label class="inline"><input type="checkbox" data-c="deployment.be_show_versions" data-t="bool"> List rgs / sgs / promotion-tool versions</label></div>
+      <div><label>BE merged cells</label><select data-c="deployment.be_rowspan"><option value="all">Dev + QA + Note span all BE rows</option><option value="dev">Only Dev spans</option></select></div>
+      <div><label>Text before the QAT date (e.g. "Date: ")</label><input type="text" data-c="deployment.be_date_prefix"></div>
+    </div>
+    <label class="inline"><input type="checkbox" data-c="deployment.special_process" data-t="bool"> "Special Deployment Process" table at the end</label>
+  </fieldset>
+
+  <fieldset><legend>GitHub auto-fill (Translation from CIT, FE from releases)</legend>
+    <div class="grid3">
+      <div><label>Owner / org</label><input type="text" data-c="deployment.github.owner" placeholder="your-github-org"></div>
+      <div><label>Translations repo</label><input type="text" data-c="deployment.github.tolgee_repo" placeholder="i18n-tolgee-vc"></div>
+      <div><label>Branch / folder</label><div class="row"><input type="text" data-c="deployment.github.branch" placeholder="main"><input type="text" data-c="deployment.github.env" placeholder="CIT"></div></div>
+    </div>
+    <div class="grid">
+      <div>
+        <label>Translation row → CIT folder (empty folder = don't fill that row)</label>
+        <table class="games"><thead><tr><th>Translation row</th><th>CIT folder</th></tr></thead><tbody id="trMap"></tbody></table>
+      </div>
+      <div>
+        <label>FE row → GitHub repo (owner/repo; empty = don't fill that row)</label>
+        <table class="games"><thead><tr><th>FE row</th><th>Repository</th></tr></thead><tbody id="feMap"></tbody></table>
+      </div>
+    </div>
+    <div class="btns">
+      <button id="fetchCit">Fetch CIT folders</button>
+      <button id="checkRepos">Check FE repos &amp; releases</button>
+      <span class="hint" id="ghStatus"></span>
+    </div>
+    <div id="citList" class="hint"></div>
+    <datalist id="citFolders"></datalist>
+    <div class="row" style="margin-top:8px">
+      <div><label>Optional GitHub fine-grained token (Contents: read). Empty = use your logged-in github.com session. Stored on this computer only.</label><input type="password" id="ghToken" autocomplete="off"></div>
+      <div class="shrink"><label>&nbsp;</label><button id="saveToken">Save token</button> <button id="clearToken">Clear</button></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Values to check</legend><textarea data-p="check" data-t="lines"></textarea></fieldset>
+
+  <details><summary>Advanced: full preset JSON</summary>
+    <textarea id="json"></textarea>
+    <div class="btns"><button id="applyJson">Apply JSON to form</button></div>
+  </details>
+</main>
+<script type="module" src="options.js"></script>
+</body></html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sprint Test Report</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<header><span>Sprint Test Report</span><a href="#" id="openOptions">Edit team presets ↗</a></header>
+<main>
+  <fieldset>
+    <legend>Team</legend>
+    <div class="row">
+      <div><label for="preset">Preset</label><select id="preset"></select></div>
+      <div class="shrink"><label>&nbsp;</label><span id="presetArea" class="pill"></span></div>
+    </div>
+    <div class="row">
+      <div><label for="project">LG project</label><select id="project"></select></div>
+      <div><label for="board">Board</label><select id="board"></select></div>
+    </div>
+    <div class="row">
+      <div><label for="sprint">Sprint</label><select id="sprint"></select></div>
+      <div class="shrink"><label>&nbsp;</label><button id="reloadSprints" title="Reload projects, boards and sprints">↻</button></div>
+    </div>
+    <div class="hint" id="sprintInfo"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Report</legend>
+    <label for="titlePrefix">Title prefix</label>
+    <input type="text" id="titlePrefix" placeholder="[AI Testing]">
+    <div class="title-preview" id="titlePreview"></div>
+    <div class="row">
+      <div><label for="bugFrom">Bugs created from</label><input type="date" id="bugFrom"></div>
+      <div><label for="bugTo">to (inclusive)</label><input type="date" id="bugTo"></div>
+    </div>
+    <div class="hint">Empty = the QA sprint window (<span id="qaWin">–</span>).</div>
+    <label for="asOf">Unfinished as of (optional)</label>
+    <input type="datetime-local" id="asOf">
+    <div class="hint">List tickets by their status at this time (Jira time zone). Empty = current status.</div>
+    <label for="reporters">Bug reporters (QA) — one per line: Name | accountId</label>
+    <textarea id="reporters"></textarea>
+    <div>
+      <label class="inline"><input type="checkbox" id="reviewPanel"> "Needs review" panel</label>
+      <label class="inline"><input type="checkbox" id="unmapped"> Own group for unmapped [Game] epics</label>
+      <label class="inline"><input type="checkbox" id="overwrite"> Overwrite filled Deployment cells</label>
+    </div>
+    <div>
+      <label class="inline"><input type="checkbox" id="fillTranslation" checked> Translation from GitHub (CIT commits)</label>
+      <label class="inline"><input type="checkbox" id="fillFe" checked> FE from GitHub (latest release)</label>
+    </div>
+    <div>
+      <label class="inline"><input type="checkbox" id="overwriteTranslation"> Overwrite Translation cells from GitHub</label>
+      <label class="inline"><input type="checkbox" id="overwriteFe"> Overwrite FE cells from GitHub</label>
+    </div>
+    <div class="hint">GitHub is read with your github.com login (or the optional token in the preset editor). Filled cells on an existing page are kept unless an overwrite box is ticked.</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Confluence target</legend>
+    <div class="row">
+      <div><label for="spaceKey">Space key</label><input type="text" id="spaceKey"></div>
+      <div><label for="folderId">Parent folder / page id</label><input type="text" id="folderId"></div>
+    </div>
+    <label for="pageUrl">Version Tag link page URL (optional)</label>
+    <input type="url" id="pageUrl" placeholder="default: the report page itself">
+    <label>If a published page with this title already exists</label>
+    <label class="inline"><input type="radio" name="existing" value="draft" checked> Save changes as a draft (you press Update)</label>
+    <label class="inline"><input type="radio" name="existing" value="direct"> Update the published page directly</label>
+  </fieldset>
+
+  <div class="btns">
+    <button id="preview">Preview (no write)</button>
+    <button id="generate" class="primary">Generate draft</button>
+  </div>
+
+  <fieldset>
+    <legend>Fill Devs Part of an existing report</legend>
+    <div class="hint">Fills only the Deployment Information table: FE (latest release) and Translation (CIT version) in Dev Sprint Hash, and the BE QAT cell if it is empty. Nothing else on the page changes. You see the changes before anything is saved.</div>
+    <label for="fillTarget">Target page</label>
+    <select id="fillTarget">
+      <option value="auto">Report open in the current Atlassian tab, else the preset's title for the chosen sprint</option>
+      <option value="tab">The report open in the current Atlassian tab</option>
+      <option value="title">Find by the preset's title for the chosen sprint</option>
+      <option value="url">Page URL or id pasted below</option>
+    </select>
+    <input type="text" id="fillUrl" placeholder="https://your-site.atlassian.net/wiki/spaces/…/pages/… or page id">
+    <div class="btns"><button id="fillDevs">Fill Devs Part…</button></div>
+    <div id="fillPreview"></div>
+  </fieldset>
+
+  <div class="btns">
+    <button id="save">Save preset</button>
+    <button id="saveAs">Save as…</button>
+    <button id="rename">Rename</button>
+    <button id="del">Delete</button>
+    <button id="export">Export</button>
+    <button id="import">Import</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+
+  <div id="result"></div>
+  <details id="checkBox"><summary>Preset values to check</summary><ul class="check" id="checkList"></ul></details>
+  <details open><summary>Progress</summary><div id="log"></div></details>
+  <details id="summaryBox"><summary>Last summary</summary><pre id="summary" style="white-space:pre-wrap;font-size:11px"></pre></details>
+</main>
+<script type="module" src="sidepanel.js"></script>
+</body></html>
