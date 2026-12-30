@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSyncMessage, pickSyncCommit, pickRelease, normalizeVersion, fetchAutofill, folderFor } from '../lib/autofill.js';
 import { commitsFromJson, commitsFromAtom, releasesFromJson, releasesFromAtom, createGitHub } from '../lib/github.js';
-import { planFill, classifyRow, pageIdFromUrl, rdEndFromDoc, rowsOnPage, findDeploymentTable } from '../lib/filldevs.js';
+import { planFill, applyFillSelection, classifyRow, pageIdFromUrl, rdEndFromDoc, rowsOnPage, findDeploymentTable } from '../lib/filldevs.js';
 import { readJSON, readText, firstDiff } from './helpers.js';
 
 const data = readJSON('github/data.json');
@@ -80,7 +80,9 @@ test('Fill Devs Part plan on synthetic ADF page', async () => {
   const af = await fetchAutofill(fakeGh, falcon, { translation: true, fe: true });
   const plan = planFill(pageAdf, falcon, { autofill: af });
   assert.ok(plan.changes.some((c) => c.row.startsWith('Translation ')));
-  assert.equal(planFill(plan.doc, falcon, { autofill: af }).changes.length, 0);
+  const ids = plan.changes.filter((c) => c.selected).map((c) => c.id);
+  const applied = applyFillSelection(pageAdf, plan, ids);
+  assert.equal(planFill(applied, falcon, { autofill: af }).changes.length, 0);
 });
 
 test('row classification and page helpers', () => {

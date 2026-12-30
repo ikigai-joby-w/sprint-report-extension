@@ -48,7 +48,7 @@
       <label class="inline"><input type="checkbox" id="overwriteTranslation"> Overwrite Translation cells from GitHub</label>
       <label class="inline"><input type="checkbox" id="overwriteFe"> Overwrite FE cells from GitHub</label>
     </div>
-    <div class="hint">GitHub is read with your github.com login (or the optional token in the preset editor). Filled cells on an existing page are kept unless an overwrite box is ticked.</div>
+    <div class="hint">GitHub is read with your github.com login (or the optional token in the preset editor). Overwrite boxes apply to <b>Generate draft</b> only; <b>Fill Devs Part</b> uses the diff checklist below.</div>
   </fieldset>
 
   <fieldset>
@@ -71,7 +71,7 @@
 
   <fieldset>
     <legend>Fill Devs Part of an existing report</legend>
-    <div class="hint">Fills only the Deployment Information table: FE (latest release) and Translation (CIT version) in Dev Sprint Hash, and the BE QAT cell if it is empty. Nothing else on the page changes. You see the changes before anything is saved.</div>
+    <div class="hint">Compares the Deployment Information table with GitHub (FE releases, Translation CIT versions, BE QAT). You tick which differences to apply, then confirm — saved as a draft only. Nothing else on the page changes.</div>
     <label for="fillTarget">Target page</label>
     <select id="fillTarget">
       <option value="auto">Report open in the current Atlassian tab, else the preset's title for the chosen sprint</option>

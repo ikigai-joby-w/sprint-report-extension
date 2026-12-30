@@ -5,7 +5,8 @@ import { qaWindow, localDate } from './lib/dates.js';
 import { saveDraft, resolveTargetPage, readPageForFill, saveFilledPage } from './lib/publish.js';
 import { createGitHub } from './lib/github.js';
 import { fetchAutofill } from './lib/autofill.js';
-import { planFill, pageIdFromUrl, rowsOnPage, rdEndFromDoc } from './lib/filldevs.js';
+import { planFill, applyFillSelection, pageIdFromUrl, rowsOnPage, rdEndFromDoc } from './lib/filldevs.js';
+import { fillPreviewControlsHtml, wireFillPreviewControls, selectedChangeIds } from './lib/fill-preview.js';
 import { beQatCell } from './lib/render.js';
 import { qatWeeks } from './lib/collect.js';
 import { genericPreset } from './lib/presets.js';
@@ -329,11 +330,8 @@ async function findFillTarget() {
 }
 function findDeploymentOn(doc) { return (doc.content || []).some((n) => n.type === 'table' && /Repository/i.test(JSON.stringify(n.content && n.content[0])) && /Dev Sprint/i.test(JSON.stringify(n.content && n.content[0]))); }
 
-function diffTable(plan) {
-  const rows = plan.changes.map((c) => `<tr><td>${esc(c.row)}</td><td>${esc(c.before || '(empty)')}</td><td><b>${esc(c.after)}</b>${c.url ? ` <a href="${esc(c.url)}" target="_blank">↗</a>` : ''}</td><td>${esc(c.source || '')}</td></tr>`).join('');
-  const list = (t, arr) => (arr.length ? `<div class="hint"><b>${t}:</b> ${arr.map(esc).join('; ')}</div>` : '');
-  return `<table class="games"><thead><tr><th>Row</th><th>Now</th><th>New</th><th>Source</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Nothing to change.</td></tr>'}</tbody></table>`
-    + list('Kept (already filled)', plan.kept) + list('Left alone (no mapping)', plan.unmapped) + list('Skipped', plan.skipped);
+function fillPreviewHtml(plan) {
+  return fillPreviewControlsHtml(plan);
 }
 
 async function onFillDevs() {
@@ -365,16 +363,24 @@ async function onFillDevs() {
     if (rdEnd) {
       beCell = beQatCell({ sprint: { end: rdEnd }, qat_weeks: await qatWeeks(client(), cfg) }, cfg);
     } else log('RD Sprint end not found on the page: BE QAT cell left as is.', 'err');
-    const plan = planFill(page.doc, cfg, { autofill, beCell, overwriteFe: pr.overwrite_fe,
-      overwriteTranslation: pr.overwrite_translation, overwriteDeployment: pr.overwrite_deployment });
+    const plan = planFill(page.doc, cfg, { autofill, beCell });
     FILL.plan = plan; FILL.page = page; FILL.autofill = autofill;
+    const nSel = plan.changes.filter((c) => c.selected).length;
     const warn = (autofill.warnings || []).map((w) => `<div class="hint">⚠ ${esc(w)}</div>`).join('');
-    $('fillPreview').innerHTML = `<div class="banner warn"><b>${esc(page.title)}</b> (id ${esc(page.id)})<br>${plan.changes.length} cell(s) will change:`
-      + `${diffTable(plan)}${warn}<div class="btns"><button id="fillSave" class="primary" ${plan.changes.length ? '' : 'disabled'}>Save as draft changes</button><button id="fillCancel">Cancel</button></div>`
-      + '<div class="hint">Saved as draft changes only; you press Publish / Update in the editor.</div></div>';
+  const fp = $('fillPreview');
+    fp.innerHTML = `<div class="banner warn"><b>${esc(page.title)}</b> (id ${esc(page.id)})<br>`
+      + `${plan.changes.length} difference(s) from GitHub (${nSel} pre-selected):`
+      + `${fillPreviewHtml(plan)}${warn}<div class="btns"><button id="fillSave" class="primary" ${nSel ? '' : 'disabled'}>Confirm — save selected as draft</button><button id="fillCancel">Cancel</button></div>`
+      + '<div class="hint">Only ticked rows are written. Saved as draft changes only; you press Publish / Update in the editor.</div></div>';
+    wireFillPreviewControls(fp);
+    const syncConfirmBtn = () => {
+      const btn = $('fillSave');
+      if (btn) btn.disabled = selectedChangeIds(fp).length === 0;
+    };
+    fp.querySelectorAll('.fill-chk').forEach((el) => el.addEventListener('change', syncConfirmBtn));
     $('fillSave').onclick = onFillSave;
     $('fillCancel').onclick = () => { $('fillPreview').innerHTML = ''; FILL.plan = null; };
-    log(`Preview ready: ${plan.changes.length} change(s). Nothing saved yet.`, 'ok');
+    log(`Preview ready: ${plan.changes.length} difference(s), ${nSel} pre-selected. Nothing saved yet.`, 'ok');
   } catch (e) { log(e.message, 'err'); banner(esc(e.message), 'err'); } finally { setBusyFill(false); }
 }
 
@@ -390,11 +396,15 @@ async function onFillSave() {
       throw new Error('The page changed since the preview. Press "Fill Devs Part…" again to get a fresh preview.');
     }
     const cfg = S.preset.config;
-    const res = await saveFilledPage(client(), FILL.page, FILL.plan.doc, { existingMode: mode, spaceKey: cfg.confluence.space_key });
+    const fp = $('fillPreview');
+    const ids = selectedChangeIds(fp);
+    if (!ids.length) throw new Error('Select at least one row to apply.');
+    const doc = applyFillSelection(FILL.page.doc, FILL.plan, ids);
+    const res = await saveFilledPage(client(), FILL.page, doc, { existingMode: mode, spaceKey: cfg.confluence.space_key });
     const what = { 'updated-draft': 'Your draft was updated (not published).',
       'draft-on-published': 'Changes saved as a draft on the page; the published version is unchanged.',
       'updated-published': 'The published page was updated directly.' }[res.action];
-    banner(`<b>${esc(res.title)}</b><br>${what} ${FILL.plan.changes.length} cell(s) filled.${res.action === 'updated-published' ? '' : '<br><b>Review it in the editor, then press Publish / Update.</b>'}<br><a href="${esc(res.editUrl)}" target="_blank">Open the editor</a>`, res.action === 'updated-published' ? 'warn' : 'ok');
+    banner(`<b>${esc(res.title)}</b><br>${what} ${ids.length} cell(s) updated.${res.action === 'updated-published' ? '' : '<br><b>Review it in the editor, then press Publish / Update.</b>'}<br><a href="${esc(res.editUrl)}" target="_blank">Open the editor</a>`, res.action === 'updated-published' ? 'warn' : 'ok');
     $('fillPreview').innerHTML = ''; FILL.plan = null;
     log(`${what} id ${res.id}`, 'ok');
     await chrome.tabs.create({ url: res.editUrl, active: true });

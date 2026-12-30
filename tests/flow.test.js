@@ -6,7 +6,7 @@ import { saveDraft } from '../lib/publish.js';
 import { build } from '../lib/render.js';
 import { readJSON, readText } from './helpers.js';
 import { resolveTargetPage, readPageForFill, saveFilledPage } from '../lib/publish.js';
-import { planFill, findDeploymentTable } from '../lib/filldevs.js';
+import { planFill, applyFillSelection, findDeploymentTable } from '../lib/filldevs.js';
 import { fetchAutofill } from '../lib/autofill.js';
 
 const cfg = readJSON('falcon.config.json');
@@ -134,7 +134,8 @@ test('Fill Devs Part: resolve page, plan fill, save draft only', async () => {
   const af = await fetchAutofill(fakeGh, teamCfg, { translation: true, fe: false });
   const plan = planFill(page.doc, teamCfg, { autofill: af });
   assert.ok(plan.changes.length >= 1, `expected fill changes, got: ${plan.changes.map((c) => c.row)}`);
-  const res = await saveFilledPage(client, page, plan.doc, { spaceKey: SPACE_KEY });
+  const doc = applyFillSelection(page.doc, plan, plan.changes.filter((c) => c.selected).map((c) => c.id));
+  const res = await saveFilledPage(client, page, doc, { spaceKey: SPACE_KEY });
   assert.equal(res.action, 'draft-on-published');
   assert.equal(site.calls.filter((c) => c.method === 'PUT')[0].body.status, 'draft');
 });

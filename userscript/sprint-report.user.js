@@ -167,6 +167,7 @@
   }
   var SPLIT_LINES = /\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/;
   var SEMVER_RE = /(?<![0-9.])(\d+\.\d+(?:\.\d+)?)(?![0-9])/;
+  var TOLGEE_RE = /(?<![0-9])(\d{8}-\d+)(?![0-9])/;
   var TIME_RE = /<time[^>]*datetime="(\d{4}-\d{2}-\d{2})"/i;
   var MONTH_NAMES = [
     "January",
@@ -340,6 +341,11 @@
       out[label] = rec;
     }
     return out;
+  }
+  function lastVersion(cellText, kind = "semver") {
+    const rx = new RegExp((kind === "tolgee" ? TOLGEE_RE : SEMVER_RE).source, "g");
+    const found = [...String(cellText || "").matchAll(rx)].map((m) => m[1]);
+    return found.length ? found[found.length - 1] : null;
   }
   function parseQaDeviceGame(html) {
     const m = /Device tested for one hour\s*\/\s*([^<]*)</.exec(html || "");
@@ -1250,6 +1256,36 @@
     return found;
   }
   var norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  function tolgeeKey(v) {
+    const m = /^(\d{8})-(\d+)$/.exec(String(v || "").replace(/\s+/g, ""));
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  }
+  function cmpTolgee(a, b) {
+    const ka = tolgeeKey(a);
+    const kb = tolgeeKey(b);
+    if (!ka || !kb) return 0;
+    for (let i = 0; i < 2; i++) {
+      if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  function defaultFillSelected(kind, beforeNorm, afterVersion, cellContent) {
+    if (kind === "be") return !blocksFilled(cellContent);
+    if (!blocksFilled(cellContent)) return true;
+    const verKind = kind === "fe" ? "semver" : "tolgee";
+    const cur = lastVersion(beforeNorm, verKind) || (kind === "fe" ? semverIn(beforeNorm.split("\n")[0]) : null);
+    if (!cur) return false;
+    if (kind === "fe") return cmpKey(semverKey(cur), semverKey(afterVersion)) < 0;
+    return cmpTolgee(cur, afterVersion) < 0;
+  }
+  function devCellMatchesAutofill(cell2, rec) {
+    const before = norm(adfText(cell2.content));
+    if (before !== rec.version) return false;
+    return !rec.url || JSON.stringify(cell2.content || []).includes(rec.url);
+  }
+  function devCellMatchesBe(cell2, beCell) {
+    return JSON.stringify(cell2.content || []) === JSON.stringify(beCell.cell || []);
+  }
   function findDeploymentTable(doc2) {
     const content = doc2 && doc2.content || [];
     let idx = -1;
@@ -1291,7 +1327,7 @@
     const out = clone(doc2);
     const ti = findDeploymentTable(out);
     const changes = [];
-    const kept = [];
+    const unchanged = [];
     const unmapped = [];
     const skipped = [];
     if (ti < 0) throw new Error('No "Deployment Information" table found on this page.');
@@ -1303,6 +1339,7 @@
     const trNames = (dep.translation || {}).rows || [];
     const devHeader = norm(adfText(((table2.content[0] || {}).content || [])[col.dev])) || "Dev Sprint Hash";
     let beSeen = 0;
+    let changeIdx = 0;
     for (const row2 of (table2.content || []).slice(1)) {
       const cells = row2.content || [];
       if (!cells.length) continue;
@@ -1320,23 +1357,26 @@
           skipped.push(`${label}: no ${devHeader} cell`);
           continue;
         }
-        if (blocksFilled(cell3.content)) {
-          kept.push(`${label} / ${devHeader} (already filled)`);
-          continue;
-        }
         if (!opts.beCell) {
           skipped.push(`${label}: no QAT week found`);
           continue;
         }
+        if (devCellMatchesBe(cell3, opts.beCell)) {
+          unchanged.push(`${label} / ${devHeader}: already matches QAT`);
+          continue;
+        }
+        const before2 = norm(adfText(cell3.content));
+        const after = norm(adfText(opts.beCell.cell));
         changes.push({
+          id: `c${changeIdx++}`,
+          kind: "be",
           row: label,
           column: devHeader,
-          before: norm(adfText(cell3.content)),
-          after: norm(adfText(opts.beCell.cell)),
+          before: before2,
+          after,
           source: `Back End weekly QAT ${opts.beCell.week}`,
-          _apply: () => {
-            cell3.content = clone(opts.beCell.cell);
-          }
+          selected: defaultFillSelected("be", before2, after, cell3.content),
+          afterContent: clone(opts.beCell.cell)
         });
         continue;
       }
@@ -1363,35 +1403,44 @@
         skipped.push(`${label}: ${rec && rec.error ? rec.error : "no GitHub value"}`);
         continue;
       }
-      const force = Boolean(opts.overwriteDeployment || (isFe ? opts.overwriteFe : opts.overwriteTranslation));
+      if (devCellMatchesAutofill(cell2, rec)) {
+        unchanged.push(`${label} / ${devHeader}: already ${rec.version}`);
+        continue;
+      }
       const before = norm(adfText(cell2.content));
-      if (blocksFilled(cell2.content) && !force) {
-        kept.push(`${label} / ${devHeader}: "${before.replace(/\n/g, " ")}"`);
-        continue;
-      }
       const next = autofillCell(rec);
-      if (before === rec.version && JSON.stringify(cell2.content).includes(rec.url)) {
-        kept.push(`${label} / ${devHeader}: already ${rec.version}`);
-        continue;
-      }
       changes.push({
+        id: `c${changeIdx++}`,
+        kind: cls.kind,
         row: label,
         column: devHeader,
         before,
         after: rec.version,
         url: rec.url,
         source: isFe ? `${rec.repo} release ${rec.tag}` : `CIT/${rec.folder} @ ${String(rec.sha || "").slice(0, 7)}`,
-        _apply: () => {
-          cell2.content = clone(next);
-        }
+        selected: defaultFillSelected(cls.kind, before, rec.version, cell2.content),
+        afterContent: clone(next)
       });
     }
-    for (const c of changes) c._apply();
-    const strip = (c) => {
-      const { _apply, ...r } = c;
-      return r;
-    };
-    return { doc: out, tableIndex: ti, changes: changes.map(strip), kept, unmapped, skipped };
+    return { doc: out, tableIndex: ti, changes, unchanged, kept: unchanged, unmapped, skipped };
+  }
+  function applyFillSelection(doc2, plan, selectedIds) {
+    const pick = new Set(selectedIds);
+    const out = clone(doc2);
+    const table2 = out.content[plan.tableIndex];
+    const col = columns(table2);
+    const byRow = new Map(plan.changes.filter((c) => pick.has(c.id)).map((c) => [c.row, c]));
+    for (const row2 of (table2.content || []).slice(1)) {
+      const cells = row2.content || [];
+      if (!cells.length) continue;
+      const label = norm(adfText(cells[0]));
+      const ch = byRow.get(label);
+      if (!ch) continue;
+      const cell2 = cells[col.dev];
+      if (!cell2) continue;
+      cell2.content = clone(ch.afterContent);
+    }
+    return out;
   }
   function pageIdFromUrl(s) {
     const t = String(s || "").trim();
@@ -1852,6 +1901,38 @@
         return releasesFromAtom(atom.text);
       }
     };
+  }
+
+  // lib/fill-preview.js
+  function fillPreviewControlsHtml(plan) {
+    const rows = plan.changes.map((c) => {
+      const chk = c.selected ? " checked" : "";
+      const link2 = c.url ? ` <a href="${escapeAttr(c.url)}" target="_blank" rel="noopener">\u2197</a>` : "";
+      return `<tr data-change-id="${escapeAttr(c.id)}"><td><label class="inline"><input type="checkbox" class="fill-chk" data-id="${escapeAttr(c.id)}"${chk}> ${escapeHtml(c.row)}</label></td><td>${escapeHtml(c.before || "(empty)")}</td><td><b>${escapeHtml(c.after)}</b>${link2}</td><td>${escapeHtml(c.source || "")}</td></tr>`;
+    }).join("");
+    const unchangedList = plan.unchanged || plan.kept || [];
+    const unchanged = unchangedList.length ? `<div class="hint"><b>Unchanged</b> (matches GitHub): ${unchangedList.map(escapeHtml).join("; ")}</div>` : "";
+    const list = (t, arr) => arr.length ? `<div class="hint"><b>${t}:</b> ${arr.map(escapeHtml).join("; ")}</div>` : "";
+    const selBtns = plan.changes.length ? '<div class="btns fill-sel-btns"><button type="button" id="fillSelectAll">Select all</button><button type="button" id="fillSelectNone">Select none</button></div>' : "";
+    return `${selBtns}<table class="games fill-diff"><thead><tr><th>Apply</th><th>Row</th><th>Now</th><th>Proposed</th><th>Source</th></tr></thead><tbody>` + (rows || '<tr><td colspan="5">No differences from GitHub.</td></tr>') + "</tbody></table>" + unchanged + list("Left alone (no mapping)", plan.unmapped) + list("Skipped", plan.skipped);
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s);
+  }
+  function selectedChangeIds(root) {
+    return [...(root || document).querySelectorAll(".fill-chk:checked")].map((el) => el.dataset.id);
+  }
+  function wireFillPreviewControls(root) {
+    const r = root || document;
+    r.querySelector("#fillSelectAll")?.addEventListener("click", () => {
+      for (const el of r.querySelectorAll(".fill-chk")) el.checked = true;
+    });
+    r.querySelector("#fillSelectNone")?.addEventListener("click", () => {
+      for (const el of r.querySelectorAll(".fill-chk")) el.checked = false;
+    });
   }
 
   // lib/presets.js
@@ -2489,10 +2570,8 @@
   function findDeploymentOn(doc2) {
     return (doc2.content || []).some((n) => n.type === "table" && /Repository/i.test(JSON.stringify(n.content && n.content[0])) && /Dev Sprint/i.test(JSON.stringify(n.content && n.content[0])));
   }
-  function diffTable(plan) {
-    const rows = plan.changes.map((c) => `<tr><td>${esc2(c.row)}</td><td>${esc2(c.before || "(empty)")}</td><td><b>${esc2(c.after)}</b>${c.url ? ` <a href="${esc2(c.url)}" target="_blank">\u2197</a>` : ""}</td><td>${esc2(c.source || "")}</td></tr>`).join("");
-    const list = (t, arr) => arr.length ? `<div class="hint"><b>${t}:</b> ${arr.map(esc2).join("; ")}</div>` : "";
-    return `<table class="games"><thead><tr><th>Row</th><th>Now</th><th>New</th><th>Source</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Nothing to change.</td></tr>'}</tbody></table>` + list("Kept (already filled)", plan.kept) + list("Left alone (no mapping)", plan.unmapped) + list("Skipped", plan.skipped);
+  function fillPreviewHtml(plan) {
+    return fillPreviewControlsHtml(plan);
   }
   async function onFillDevs() {
     if (S.busy) return;
@@ -2533,24 +2612,26 @@
       if (rdEnd) {
         beCell = beQatCell({ sprint: { end: rdEnd }, qat_weeks: await qatWeeks(client(), cfg) }, cfg);
       } else log("RD Sprint end not found on the page: BE QAT cell left as is.", "err");
-      const plan = planFill(page.doc, cfg, {
-        autofill,
-        beCell,
-        overwriteFe: pr.overwrite_fe,
-        overwriteTranslation: pr.overwrite_translation,
-        overwriteDeployment: pr.overwrite_deployment
-      });
+      const plan = planFill(page.doc, cfg, { autofill, beCell });
       FILL.plan = plan;
       FILL.page = page;
       FILL.autofill = autofill;
+      const nSel = plan.changes.filter((c) => c.selected).length;
       const warn = (autofill.warnings || []).map((w) => `<div class="hint">\u26A0 ${esc2(w)}</div>`).join("");
-      $("fillPreview").innerHTML = `<div class="banner warn"><b>${esc2(page.title)}</b> (id ${esc2(page.id)})<br>${plan.changes.length} cell(s) will change:${diffTable(plan)}${warn}<div class="btns"><button id="fillSave" class="primary" ${plan.changes.length ? "" : "disabled"}>Save as draft changes</button><button id="fillCancel">Cancel</button></div><div class="hint">Saved as draft changes only; you press Publish / Update in the editor.</div></div>`;
+      const fp = $("fillPreview");
+      fp.innerHTML = `<div class="banner warn"><b>${esc2(page.title)}</b> (id ${esc2(page.id)})<br>${plan.changes.length} difference(s) from GitHub (${nSel} pre-selected):${fillPreviewHtml(plan)}${warn}<div class="btns"><button id="fillSave" class="primary" ${nSel ? "" : "disabled"}>Confirm \u2014 save selected as draft</button><button id="fillCancel">Cancel</button></div><div class="hint">Only ticked rows are written. Saved as draft changes only; you press Publish / Update in the editor.</div></div>`;
+      wireFillPreviewControls(fp);
+      const syncConfirmBtn = () => {
+        const btn = $("fillSave");
+        if (btn) btn.disabled = selectedChangeIds(fp).length === 0;
+      };
+      fp.querySelectorAll(".fill-chk").forEach((el) => el.addEventListener("change", syncConfirmBtn));
       $("fillSave").onclick = onFillSave;
       $("fillCancel").onclick = () => {
         $("fillPreview").innerHTML = "";
         FILL.plan = null;
       };
-      log(`Preview ready: ${plan.changes.length} change(s). Nothing saved yet.`, "ok");
+      log(`Preview ready: ${plan.changes.length} difference(s), ${nSel} pre-selected. Nothing saved yet.`, "ok");
     } catch (e) {
       log(e.message, "err");
       banner(esc2(e.message), "err");
@@ -2569,13 +2650,17 @@
         throw new Error('The page changed since the preview. Press "Fill Devs Part\u2026" again to get a fresh preview.');
       }
       const cfg = S.preset.config;
-      const res = await saveFilledPage(client(), FILL.page, FILL.plan.doc, { existingMode: mode, spaceKey: cfg.confluence.space_key });
+      const fp = $("fillPreview");
+      const ids = selectedChangeIds(fp);
+      if (!ids.length) throw new Error("Select at least one row to apply.");
+      const doc2 = applyFillSelection(FILL.page.doc, FILL.plan, ids);
+      const res = await saveFilledPage(client(), FILL.page, doc2, { existingMode: mode, spaceKey: cfg.confluence.space_key });
       const what = {
         "updated-draft": "Your draft was updated (not published).",
         "draft-on-published": "Changes saved as a draft on the page; the published version is unchanged.",
         "updated-published": "The published page was updated directly."
       }[res.action];
-      banner(`<b>${esc2(res.title)}</b><br>${what} ${FILL.plan.changes.length} cell(s) filled.${res.action === "updated-published" ? "" : "<br><b>Review it in the editor, then press Publish / Update.</b>"}<br><a href="${esc2(res.editUrl)}" target="_blank">Open the editor</a>`, res.action === "updated-published" ? "warn" : "ok");
+      banner(`<b>${esc2(res.title)}</b><br>${what} ${ids.length} cell(s) updated.${res.action === "updated-published" ? "" : "<br><b>Review it in the editor, then press Publish / Update.</b>"}<br><a href="${esc2(res.editUrl)}" target="_blank">Open the editor</a>`, res.action === "updated-published" ? "warn" : "ok");
       $("fillPreview").innerHTML = "";
       FILL.plan = null;
       log(`${what} id ${res.id}`, "ok");
