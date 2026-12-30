@@ -1956,7 +1956,22 @@
 
   // lib/team-presets.js
   var TEAM_PRESETS_FORMAT = "sprint-report-team-presets";
-  var DEFAULT_TEAM_PRESETS_PAGE_URL = "https://ikigaians.atlassian.net/wiki/x/awBEb";
+  var DEFAULT_TEAM_PRESETS_PAGE_URL = "/wiki/x/awBEb";
+  var CONFLUENCE_ORIGIN_REQUIRED_MSG = "Open a Confluence wiki page in your browser, or paste a full https://\u2026atlassian.net/wiki/\u2026 URL in team presets settings.";
+  function isRelativeWikiPath(url) {
+    const s = String(url || "").trim();
+    return s.startsWith("/wiki/");
+  }
+  function resolveTeamPresetsAbsoluteUrl(pageUrl, confluenceOrigin) {
+    const s = String(pageUrl || "").trim();
+    if (!s) throw new Error("Team presets page URL is empty");
+    if (isRelativeWikiPath(s)) {
+      const origin = String(confluenceOrigin || "").trim().replace(/\/$/, "");
+      if (!origin || !/^https?:\/\//i.test(origin)) throw new Error(CONFLUENCE_ORIGIN_REQUIRED_MSG);
+      return new URL(s, `${origin}/`).href;
+    }
+    return s;
+  }
   function pageIdFromWikiUrl(url) {
     if (!url) return null;
     const s = String(url).trim();
@@ -2024,9 +2039,11 @@
     }
     return list;
   }
-  async function fetchTeamPresets(client2, pageUrl) {
-    const id = await resolveTeamPresetsPageId(pageUrl, client2);
-    const origin = new URL(pageUrl, "https://example.atlassian.net").origin;
+  async function fetchTeamPresets(client2, pageUrl, { confluenceOrigin = null } = {}) {
+    const originHint = confluenceOrigin || client2?.base;
+    const absolute = resolveTeamPresetsAbsoluteUrl(pageUrl, originHint);
+    const id = await resolveTeamPresetsPageId(absolute, client2);
+    const origin = new URL(absolute).origin;
     const page = await client2.get(`/wiki/api/v2/pages/${id}`, { query: { "body-format": "storage" } });
     const html = page.body?.storage?.value ?? page.body?.value ?? "";
     const raw = parseTeamPresetsFromStorage(html);
@@ -2624,10 +2641,15 @@
     fillPresetSelect(selectId || S.preset && S.preset.id);
   }
   async function reloadTeamPresets() {
-    const url = await getTeamPresetsPageUrl();
+    const path = await getTeamPresetsPageUrl();
     try {
-      const list = await fetchTeamPresets(client(), url);
-      await cacheTeamPresets(list, { pageUrl: url });
+      const origin = isRelativeWikiPath(path) ? location.origin : new URL(path).origin;
+      if (isRelativeWikiPath(path) && !/\.atlassian\.net$/i.test(new URL(origin).hostname)) {
+        throw new Error(CONFLUENCE_ORIGIN_REQUIRED_MSG);
+      }
+      const c = createClient(origin, { log });
+      const list = await fetchTeamPresets(c, path, { confluenceOrigin: origin });
+      await cacheTeamPresets(list, { pageUrl: path });
       log(`Loaded ${list.length} team preset(s) from Confluence.`, "ok");
       return true;
     } catch (e) {
@@ -2822,7 +2844,7 @@ button { margin-top: 6px; cursor: pointer; } button.primary { background: #0052c
     <fieldset><legend>Setup (optional)</legend>
       <p class="hint">Presets load from the default Confluence page automatically. Paste a different URL here only to override it (<code>/wiki/x/\u2026</code> short links work).</p>
       <label>Team presets page URL (optional override)</label>
-      <input type="url" id="teamPresetsUrl" placeholder="https://ikigaians.atlassian.net/wiki/x/awBEb">
+      <input type="text" id="teamPresetsUrl" placeholder="/wiki/x/awBEb or full https://\u2026atlassian.net/wiki/\u2026 URL">
       <button type="button" id="saveTeamUrl" class="primary">Save URL & reload presets</button>
       <label>Optional GitHub fine-grained PAT (Contents read)</label>
       <input type="password" id="ghPat" placeholder="github_pat_\u2026">

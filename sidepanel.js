@@ -1,4 +1,4 @@
-import { createClient } from './lib/api.js';
+import { createClient, pickAtlassianOrigin } from './lib/api.js';
 import { collect, listLgProjects, listBoards, listSprints, sprintChoices } from './lib/collect.js';
 import { build, reportTitle } from './lib/render.js';
 import { qaWindow, localDate } from './lib/dates.js';
@@ -11,7 +11,9 @@ import { qatWeeks } from './lib/collect.js';
 import { genericPreset } from './lib/presets.js';
 import { loadPresets, savePreset, deletePreset, exportJson, parseImport, loadUiState, saveUiState,
   getTeamPresetsPageUrl, cacheTeamPresets } from './lib/storage.js';
-import { fetchTeamPresets } from './lib/team-presets.js';
+import {
+  fetchTeamPresets, isRelativeWikiPath, resolveTeamPresetsAbsoluteUrl, CONFLUENCE_ORIGIN_REQUIRED_MSG,
+} from './lib/team-presets.js';
 
 const $ = (id) => document.getElementById(id);
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -406,11 +408,24 @@ async function refreshPresets(selectId) {
   S.presets = await loadPresets();
   fillPresetSelect(selectId || (S.preset && S.preset.id));
 }
+async function teamPresetsClient(storedPath) {
+  if (!isRelativeWikiPath(storedPath)) {
+    const origin = new URL(storedPath).origin;
+    return { c: createClient(origin, { log }), origin };
+  }
+  const hint = S.preset?.config?.confluence?.base_url;
+  const origin = await pickAtlassianOrigin(hint);
+  if (!origin) throw new Error(CONFLUENCE_ORIGIN_REQUIRED_MSG);
+  resolveTeamPresetsAbsoluteUrl(storedPath, origin);
+  return { c: createClient(origin, { log }), origin };
+}
+
 async function reloadTeamPresets() {
-  const url = await getTeamPresetsPageUrl();
+  const path = await getTeamPresetsPageUrl();
   try {
-    const list = await fetchTeamPresets(client(), url);
-    await cacheTeamPresets(list, { pageUrl: url });
+    const { c, origin } = await teamPresetsClient(path);
+    const list = await fetchTeamPresets(c, path, { confluenceOrigin: origin });
+    await cacheTeamPresets(list, { pageUrl: path });
     log(`Loaded ${list.length} team preset(s) from Confluence.`, 'ok');
     return true;
   } catch (e) { log(`Team presets: ${e.message}`, 'err'); return false; }

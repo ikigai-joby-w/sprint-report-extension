@@ -11,7 +11,9 @@ import { qatWeeks } from '../lib/collect.js';
 import { genericPreset } from '../lib/presets.js';
 import { loadPresets, savePreset, deletePreset, exportJson, parseImport, loadUiState, saveUiState,
   getTeamPresetsPageUrl, getTeamPresetsPageUrlOverride, setTeamPresetsPageUrl, cacheTeamPresets } from './shims/gm-storage.js';
-import { fetchTeamPresets } from '../lib/team-presets.js';
+import {
+  fetchTeamPresets, isRelativeWikiPath, CONFLUENCE_ORIGIN_REQUIRED_MSG,
+} from '../lib/team-presets.js';
 
 let $ = (id) => document.getElementById(id);
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -407,10 +409,15 @@ async function refreshPresets(selectId) {
   fillPresetSelect(selectId || (S.preset && S.preset.id));
 }
 async function reloadTeamPresets() {
-  const url = await getTeamPresetsPageUrl();
+  const path = await getTeamPresetsPageUrl();
   try {
-    const list = await fetchTeamPresets(client(), url);
-    await cacheTeamPresets(list, { pageUrl: url });
+    const origin = isRelativeWikiPath(path) ? location.origin : new URL(path).origin;
+    if (isRelativeWikiPath(path) && !/\.atlassian\.net$/i.test(new URL(origin).hostname)) {
+      throw new Error(CONFLUENCE_ORIGIN_REQUIRED_MSG);
+    }
+    const c = createClient(origin, { log });
+    const list = await fetchTeamPresets(c, path, { confluenceOrigin: origin });
+    await cacheTeamPresets(list, { pageUrl: path });
     log(`Loaded ${list.length} team preset(s) from Confluence.`, 'ok');
     return true;
   } catch (e) { log(`Team presets: ${e.message}`, 'err'); return false; }

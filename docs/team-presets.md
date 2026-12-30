@@ -2,11 +2,9 @@
 
 Both the Chrome extension and the Tampermonkey userscript load **team-wide presets** from a Confluence page you maintain. Personal presets (save / import / export) are stored locally and merged on top.
 
-On first install, team presets are loaded from the default page:
+On first install, team presets are loaded from the built-in relative short link **`/wiki/x/awBEb`**. The host is taken from the Confluence site you have open (`*.atlassian.net` tab in the extension; current page in the userscript). To use a different page, save another wiki path (e.g. `/wiki/x/other`) or a full `https://…atlassian.net/wiki/…` URL in **Team presets page URL**; that value overrides the default until you clear it.
 
-`https://ikigaians.atlassian.net/wiki/x/awBEb`
-
-(short link to the team presets page in Confluence). To use a different page, paste its URL in **Team presets page URL** in extension options or userscript setup and save; that stored URL overrides the default until you clear it.
+If the tool cannot determine which Atlassian site to use (extension options with no open tab), it asks you to open a Confluence page or paste a full URL.
 
 Short links (`/wiki/x/<code>`) are supported: the tool follows the redirect to read the page id, same as for normal `/wiki/spaces/…/pages/<id>/…` URLs.
 
