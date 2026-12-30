@@ -24,6 +24,18 @@ const teamDoc = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.u
 const S = await import('../lib/storage.js');
 S.__setTeamPresetsForTests(teamDoc.presets);
 
+test('team presets URL default and override', async () => {
+  const { DEFAULT_TEAM_PRESETS_PAGE_URL, getTeamPresetsPageUrl, getTeamPresetsPageUrlOverride, setTeamPresetsPageUrl } = S;
+  assert.equal(await getTeamPresetsPageUrlOverride(), '');
+  assert.equal(await getTeamPresetsPageUrl(), DEFAULT_TEAM_PRESETS_PAGE_URL);
+  const custom = 'https://demo-team.atlassian.net/wiki/spaces/ENG/pages/100001/p';
+  await setTeamPresetsPageUrl(custom);
+  assert.equal(await getTeamPresetsPageUrlOverride(), custom);
+  assert.equal(await getTeamPresetsPageUrl(), custom);
+  await setTeamPresetsPageUrl('');
+  assert.equal(await getTeamPresetsPageUrl(), DEFAULT_TEAM_PRESETS_PAGE_URL);
+});
+
 test('presets: team + save / load / delete / export-import', async () => {
   let list = await S.loadPresets();
   assert.deepEqual(list.map((p) => p.id), ['falcon', 'hawk']);

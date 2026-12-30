@@ -32,11 +32,19 @@ export function createClient(base, { transport = null, log = () => {} } = {}) {
     if (!res.ok) throw new AtlassianError(`HTTP ${res.status} ${path}`, res.status, res.text);
     try { return JSON.parse(res.text); } catch { return res.text; }
   }
+  async function followWikiUrl(wikiUrl) {
+    const u = String(wikiUrl).trim();
+    const url = u.startsWith('http') ? u : new URL(u, `${origin}/`).href;
+    const res = await go(url, 'GET', null, false);
+    return res.url || url;
+  }
+
   return {
     base: origin,
     get: (path, opts) => request('GET', path, opts),
     post: (path, body, opts) => request('POST', path, { ...opts, body, write: true }),
     put: (path, body, opts) => request('PUT', path, { ...opts, body, write: true }),
+    followWikiUrl,
     request,
   };
 }

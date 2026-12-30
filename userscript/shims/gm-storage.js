@@ -1,5 +1,6 @@
 // Tampermonkey storage backend matching lib/storage.js (single JSON bag in GM_setValue).
 import { validatePreset } from '../../lib/presets.js';
+import { DEFAULT_TEAM_PRESETS_PAGE_URL } from '../../lib/team-presets.js';
 
 const PREFIX = 'preset:';
 const TEAM_URL_KEY = 'settings:teamPresetsPageUrl';
@@ -43,8 +44,11 @@ async function readArea(name) {
   return Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(PREFIX)));
 }
 
+export async function getTeamPresetsPageUrlOverride() {
+  return ((await area('local').get(TEAM_URL_KEY))[TEAM_URL_KEY] || '').trim();
+}
 export async function getTeamPresetsPageUrl() {
-  return (await area('local').get(TEAM_URL_KEY))[TEAM_URL_KEY] || '';
+  return (await getTeamPresetsPageUrlOverride()) || DEFAULT_TEAM_PRESETS_PAGE_URL;
 }
 export async function setTeamPresetsPageUrl(url) {
   await area('local').set({ [TEAM_URL_KEY]: (url || '').trim() });

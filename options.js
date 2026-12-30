@@ -1,5 +1,5 @@
 import { loadPresets, savePreset, deletePreset, exportJson, parseImport, loadUiState, saveUiState,
-  getTeamPresetsPageUrl, setTeamPresetsPageUrl, cacheTeamPresets } from './lib/storage.js';
+  getTeamPresetsPageUrl, getTeamPresetsPageUrlOverride, setTeamPresetsPageUrl, cacheTeamPresets } from './lib/storage.js';
 import { fetchTeamPresets } from './lib/team-presets.js';
 import { createClient } from './lib/api.js';
 import { validatePreset } from './lib/presets.js';
@@ -196,9 +196,10 @@ async function onCheckRepos() {
 
 let lastUi = {};
 async function refreshTeamFromConfluence() {
-  const url = $('teamPresetsUrl').value.trim();
-  await setTeamPresetsPageUrl(url);
-  if (!url) { msg('Team presets URL cleared.', 'warn'); return; }
+  const override = $('teamPresetsUrl').value.trim();
+  await setTeamPresetsPageUrl(override);
+  const url = await getTeamPresetsPageUrl();
+  if (!override) msg('Override cleared — using the default team presets URL.', 'warn');
   const base = new URL(url).origin;
   const list = await fetchTeamPresets(createClient(base, { log: (m) => msg(m) }), url);
   await cacheTeamPresets(list, { pageUrl: url });
@@ -208,7 +209,7 @@ async function refreshTeamFromConfluence() {
 }
 
 async function init() {
-  $('teamPresetsUrl').value = await getTeamPresetsPageUrl();
+  $('teamPresetsUrl').value = await getTeamPresetsPageUrlOverride();
   $('saveTeamUrl').onclick = async () => { try { await refreshTeamFromConfluence(); } catch (e) { msg(e.message, 'err'); } };
   presets = await loadPresets();
   lastUi = await loadUiState();

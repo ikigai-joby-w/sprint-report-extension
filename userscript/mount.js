@@ -27,9 +27,10 @@ export function mountPanelHtml() {
 <header><span>Sprint Test Report</span><button type="button" id="close" title="Close">×</button></header>
 <main>
   <div id="settingsBox" hidden>
-    <fieldset><legend>First-run setup</legend>
-      <label>Team presets page URL</label>
-      <input type="url" id="teamPresetsUrl" placeholder="https://your-site.atlassian.net/wiki/…/pages/…">
+    <fieldset><legend>Setup (optional)</legend>
+      <p class="hint">Presets load from the default Confluence page automatically. Paste a different URL here only to override it (<code>/wiki/x/…</code> short links work).</p>
+      <label>Team presets page URL (optional override)</label>
+      <input type="url" id="teamPresetsUrl" placeholder="https://ikigaians.atlassian.net/wiki/x/awBEb">
       <button type="button" id="saveTeamUrl" class="primary">Save URL & reload presets</button>
       <label>Optional GitHub fine-grained PAT (Contents read)</label>
       <input type="password" id="ghPat" placeholder="github_pat_…">

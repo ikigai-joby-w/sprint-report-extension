@@ -15,17 +15,16 @@ Generate **Confluence draft** sprint QA test reports from Jira data, with option
 
 ### First run
 
-1. Click the **Sprint report** floating button (or Tampermonkey menu → *Sprint Test Report — open panel*).
-2. Open **Setup: team presets URL & GitHub PAT** and paste your **[Team presets](docs/team-presets.md)** Confluence page URL, then **Save URL & reload presets**.
-3. Optional: save a fine-grained GitHub PAT (Contents read) if github.com cookie access from Tampermonkey is not enough.
-4. Pick preset, project, board, sprint → **Preview** → **Generate draft** (opens the draft editor). Use **Fill Devs Part** on an existing report page when needed.
+1. Click the **Sprint report** floating button (or Tampermonkey menu → *Sprint Test Report — open panel*) while signed into your `*.atlassian.net` site.
+2. Team presets load from the default Confluence page automatically (see [docs/team-presets.md](docs/team-presets.md)). Optional: open **Setup: team presets URL & GitHub PAT** to override that URL or save a fine-grained GitHub PAT (Contents read).
+3. Pick preset, project, board, sprint → **Preview** → **Generate draft** (opens the draft editor). Use **Fill Devs Part** on an existing report page when needed.
 
 The userscript only uses **draft** saves for Confluence writes, same as the extension.
 
 ## Chrome extension (alternative)
 
 1. Clone this repo and open `chrome://extensions` → **Developer mode** → **Load unpacked** → select the repo root.
-2. Set **Team presets page URL** on the options page (same JSON as the userscript).
+2. On first open, team presets load from the built-in default URL; override it on the options page if needed.
 3. Open the side panel from the toolbar icon while logged into your `*.atlassian.net` site.
 
 Host permissions: `https://*.atlassian.net/*`, GitHub for auto-fill.
@@ -34,7 +33,7 @@ Host permissions: `https://*.atlassian.net/*`, GitHub for auto-fill.
 
 ```bash
 npm install
-npm test          # 39 tests; posttest checks userscript bundle is up to date
+npm test          # posttest checks userscript bundle is up to date
 npm run build:userscript
 ```
 
@@ -42,4 +41,4 @@ Shared logic lives under `lib/`. The built userscript is `userscript/sprint-repo
 
 ## Team configuration
 
-Team presets are **not** shipped in this public repo. Maintain them on a Confluence page — see [docs/team-presets.md](docs/team-presets.md).
+Team preset **definitions** live on Confluence (default page URL in [docs/team-presets.md](docs/team-presets.md)), not as JSON in this repo.

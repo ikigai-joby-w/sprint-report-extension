@@ -10,7 +10,7 @@ import { beQatCell } from '../lib/render.js';
 import { qatWeeks } from '../lib/collect.js';
 import { genericPreset } from '../lib/presets.js';
 import { loadPresets, savePreset, deletePreset, exportJson, parseImport, loadUiState, saveUiState,
-  getTeamPresetsPageUrl, setTeamPresetsPageUrl, cacheTeamPresets } from './shims/gm-storage.js';
+  getTeamPresetsPageUrl, getTeamPresetsPageUrlOverride, setTeamPresetsPageUrl, cacheTeamPresets } from './shims/gm-storage.js';
 import { fetchTeamPresets } from '../lib/team-presets.js';
 
 let $ = (id) => document.getElementById(id);
@@ -408,10 +408,6 @@ async function refreshPresets(selectId) {
 }
 async function reloadTeamPresets() {
   const url = await getTeamPresetsPageUrl();
-  if (!url) {
-    log('Set the Team presets page URL in Edit team presets, then press ↻ team presets.', 'warn');
-    return false;
-  }
   try {
     const list = await fetchTeamPresets(client(), url);
     await cacheTeamPresets(list, { pageUrl: url });
@@ -505,7 +501,7 @@ export async function initApp(shadow) {
     $('ghPat').value = '';
     log('GitHub PAT saved (optional).', 'ok');
   };
-  $('teamPresetsUrl').value = await getTeamPresetsPageUrl();
+  $('teamPresetsUrl').value = await getTeamPresetsPageUrlOverride();
   getToken().then((t) => { if (t) $('ghPat').placeholder = '(saved)'; });
   $('preset').onchange = () => selectPreset($('preset').value);
   $('project').onchange = onProjectChange;
@@ -528,7 +524,7 @@ export async function initApp(shadow) {
   S.presets = await loadPresets();
   const ui = await loadUiState();
   const startId = S.presets.some((p) => p.id === ui.presetId) ? ui.presetId : (S.presets[0] && S.presets[0].id);
-  if (!startId) { log('No presets yet — set the Team presets page URL in options.', 'warn'); return; }
+  if (!startId) { log('No presets yet — sign in to Atlassian and reload team presets.', 'warn'); return; }
   S.preset = clone(S.presets.find((p) => p.id === startId));
   fillPresetSelect(startId); applyPresetToForm();
   for (const p of S.presets) for (const k of p.project_keys || []) ensureProjectOption(k);
