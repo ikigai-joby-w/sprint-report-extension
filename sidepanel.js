@@ -408,10 +408,6 @@ async function refreshPresets(selectId) {
 }
 async function reloadTeamPresets() {
   const url = await getTeamPresetsPageUrl();
-  if (!url) {
-    log('Set the Team presets page URL in Edit team presets, then press ↻ team presets.', 'warn');
-    return false;
-  }
   try {
     const list = await fetchTeamPresets(client(), url);
     await cacheTeamPresets(list, { pageUrl: url });
@@ -512,7 +508,7 @@ async function init() {
   S.presets = await loadPresets();
   const ui = await loadUiState();
   const startId = S.presets.some((p) => p.id === ui.presetId) ? ui.presetId : (S.presets[0] && S.presets[0].id);
-  if (!startId) { log('No presets yet — set the Team presets page URL in options.', 'warn'); return; }
+  if (!startId) { log('No presets yet — sign in to Atlassian and reload team presets (or check the Confluence presets page).', 'warn'); return; }
   S.preset = clone(S.presets.find((p) => p.id === startId));
   fillPresetSelect(startId); applyPresetToForm();
   for (const p of S.presets) for (const k of p.project_keys || []) ensureProjectOption(k);

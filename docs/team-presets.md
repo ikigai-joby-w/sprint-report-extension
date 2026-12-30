@@ -2,6 +2,14 @@
 
 Both the Chrome extension and the Tampermonkey userscript load **team-wide presets** from a Confluence page you maintain. Personal presets (save / import / export) are stored locally and merged on top.
 
+On first install, team presets are loaded from the default page:
+
+`https://ikigaians.atlassian.net/wiki/x/awBEb`
+
+(short link to the team presets page in Confluence). To use a different page, paste its URL in **Team presets page URL** in extension options or userscript setup and save; that stored URL overrides the default until you clear it.
+
+Short links (`/wiki/x/<code>`) are supported: the tool follows the redirect to read the page id, same as for normal `/wiki/spaces/…/pages/<id>/…` URLs.
+
 ## Page format
 
 1. Create a Confluence page in a space your team can read (for example an internal runbook space).
@@ -15,8 +23,8 @@ Both the Chrome extension and the Tampermonkey userscript load **team-wide prese
 }
 ```
 
-3. Copy the page URL and paste it into **Team presets page URL** in the extension options or userscript setup.
-4. On load, the tool fetches `/wiki/api/v2/pages/{id}?body-format=storage` with your logged-in session and parses the first valid JSON object it finds in a `<code>` or `<pre>` block (or CDATA).
+3. Optional: copy another page URL into **Team presets page URL** to override the built-in default.
+4. On load, the tool resolves the page id (from `/pages/<id>` or a `/wiki/x/` short link), fetches `/wiki/api/v2/pages/{id}?body-format=storage` with your logged-in session, and parses the first valid JSON object it finds in a `<code>` or `<pre>` block (or CDATA).
 
 ## Preset schema
 

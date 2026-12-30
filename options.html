@@ -14,9 +14,9 @@
   <div id="msg"></div>
 
   <fieldset><legend>Team presets from Confluence</legend>
-    <p class="hint">Paste the URL of a Confluence page that contains a JSON code block (<code>sprint-report-team-presets</code>). See <code>docs/team-presets.md</code>.</p>
-    <label for="teamPresetsUrl">Team presets page URL</label>
-    <input type="url" id="teamPresetsUrl" placeholder="https://your-site.atlassian.net/wiki/spaces/…/pages/…/Team+presets" style="width:100%">
+    <p class="hint">Team presets load from the default Confluence page on first install (<code>/wiki/x/…</code> short links are fine). Paste a different URL here only if you want to override that default. The page must contain a JSON code block (<code>sprint-report-team-presets</code>). See <code>docs/team-presets.md</code>.</p>
+    <label for="teamPresetsUrl">Team presets page URL (optional override)</label>
+    <input type="url" id="teamPresetsUrl" placeholder="https://ikigaians.atlassian.net/wiki/x/awBEb" style="width:100%">
     <button type="button" id="saveTeamUrl" class="primary">Save URL and reload presets</button>
   </fieldset>
 

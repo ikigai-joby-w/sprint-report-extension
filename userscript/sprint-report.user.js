@@ -63,11 +63,18 @@
         return res.text;
       }
     }
+    async function followWikiUrl(wikiUrl) {
+      const u = String(wikiUrl).trim();
+      const url = u.startsWith("http") ? u : new URL(u, `${origin}/`).href;
+      const res = await go(url, "GET", null, false);
+      return res.url || url;
+    }
     return {
       base: origin,
       get: (path, opts) => request("GET", path, opts),
       post: (path, body, opts) => request("POST", path, { ...opts, body, write: true }),
       put: (path, body, opts) => request("PUT", path, { ...opts, body, write: true }),
+      followWikiUrl,
       request
     };
   }
@@ -1947,6 +1954,85 @@
     return errs;
   }
 
+  // lib/team-presets.js
+  var TEAM_PRESETS_FORMAT = "sprint-report-team-presets";
+  var DEFAULT_TEAM_PRESETS_PAGE_URL = "https://ikigaians.atlassian.net/wiki/x/awBEb";
+  function pageIdFromWikiUrl(url) {
+    if (!url) return null;
+    const s = String(url).trim();
+    if (/^\d+$/.test(s)) return s;
+    const m = /\/pages\/(?:edit-v2\/|\d+\/)?(\d+)/.exec(s) || /\/pages\/(\d+)/.exec(s);
+    return m ? m[1] : null;
+  }
+  function isWikiShortLink(url) {
+    if (!url) return false;
+    try {
+      return /^\/wiki\/x\/[^/?#]+/i.test(new URL(url, "https://example.atlassian.net").pathname);
+    } catch {
+      return false;
+    }
+  }
+  async function resolveTeamPresetsPageId(pageUrl, client2) {
+    const direct = pageIdFromWikiUrl(pageUrl);
+    if (direct) return direct;
+    if (!isWikiShortLink(pageUrl)) {
+      throw new Error("Team presets page URL must be a Confluence page link (/pages/<id> or /wiki/x/<code>)");
+    }
+    let resolvedUrl = pageUrl;
+    if (client2 && typeof client2.followWikiUrl === "function") {
+      resolvedUrl = await client2.followWikiUrl(pageUrl);
+    }
+    const fromRedirect = pageIdFromWikiUrl(resolvedUrl);
+    if (fromRedirect) return fromRedirect;
+    throw new Error("Could not resolve Confluence page id from the team presets URL (short link did not redirect to a /pages/<id> URL)");
+  }
+  function parseTeamPresetsFromStorage(html) {
+    if (!html) throw new Error("Empty Confluence page body");
+    const text2 = String(html);
+    const candidates = [];
+    const codeRe = /<code[^>]*>([\s\S]*?)<\/code>/gi;
+    let m;
+    while (m = codeRe.exec(text2)) candidates.push(m[1]);
+    const preRe = /<pre[^>]*>([\s\S]*?)<\/pre>/gi;
+    while (m = preRe.exec(text2)) candidates.push(m[1]);
+    const cdataRe = /<!\[CDATA\[([\s\S]*?)\]\]>/gi;
+    while (m = cdataRe.exec(text2)) candidates.push(m[1]);
+    candidates.push(text2);
+    const decode = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").trim();
+    for (const raw of candidates) {
+      const chunk = decode(raw);
+      const start = chunk.indexOf("{");
+      if (start < 0) continue;
+      try {
+        const data = JSON.parse(chunk.slice(start));
+        return normalizeTeamPresetsDocument(data);
+      } catch {
+      }
+    }
+    throw new Error("No JSON code block with sprint-report-team-presets found on the page");
+  }
+  function normalizeTeamPresetsDocument(data) {
+    if (!data || typeof data !== "object") throw new Error("Team presets JSON is not an object");
+    let list;
+    if (data.format === TEAM_PRESETS_FORMAT && Array.isArray(data.presets)) list = data.presets;
+    else if (Array.isArray(data.presets)) list = data.presets;
+    else if (Array.isArray(data)) list = data;
+    else throw new Error('Expected { format: "sprint-report-team-presets", presets: [...] }');
+    for (const p2 of list) {
+      const errs = validatePreset(p2);
+      if (errs.length) throw new Error(`Preset "${p2.name || p2.id}": ${errs.join("; ")}`);
+    }
+    return list;
+  }
+  async function fetchTeamPresets(client2, pageUrl) {
+    const id = await resolveTeamPresetsPageId(pageUrl, client2);
+    const origin = new URL(pageUrl, "https://example.atlassian.net").origin;
+    const page = await client2.get(`/wiki/api/v2/pages/${id}`, { query: { "body-format": "storage" } });
+    const html = page.body?.storage?.value ?? page.body?.value ?? "";
+    const raw = parseTeamPresetsFromStorage(html);
+    return raw.map((p2) => normalizeTeamPreset(p2, origin));
+  }
+
   // userscript/shims/gm-storage.js
   var PREFIX = "preset:";
   var TEAM_URL_KEY = "settings:teamPresetsPageUrl";
@@ -1988,8 +2074,11 @@
     const all = await a.get(null);
     return Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(PREFIX)));
   }
+  async function getTeamPresetsPageUrlOverride() {
+    return ((await area("local").get(TEAM_URL_KEY))[TEAM_URL_KEY] || "").trim();
+  }
   async function getTeamPresetsPageUrl() {
-    return (await area("local").get(TEAM_URL_KEY))[TEAM_URL_KEY] || "";
+    return await getTeamPresetsPageUrlOverride() || DEFAULT_TEAM_PRESETS_PAGE_URL;
   }
   async function setTeamPresetsPageUrl(url) {
     await area("local").set({ [TEAM_URL_KEY]: (url || "").trim() });
@@ -2066,63 +2155,6 @@
   }
   async function saveUiState(s) {
     await area("local").set({ "ui:last": s });
-  }
-
-  // lib/team-presets.js
-  var TEAM_PRESETS_FORMAT = "sprint-report-team-presets";
-  function pageIdFromWikiUrl(url) {
-    if (!url) return null;
-    const s = String(url).trim();
-    if (/^\d+$/.test(s)) return s;
-    const m = /\/pages\/(?:edit-v2\/|\d+\/)?(\d+)/.exec(s) || /\/pages\/(\d+)/.exec(s);
-    return m ? m[1] : null;
-  }
-  function parseTeamPresetsFromStorage(html) {
-    if (!html) throw new Error("Empty Confluence page body");
-    const text2 = String(html);
-    const candidates = [];
-    const codeRe = /<code[^>]*>([\s\S]*?)<\/code>/gi;
-    let m;
-    while (m = codeRe.exec(text2)) candidates.push(m[1]);
-    const preRe = /<pre[^>]*>([\s\S]*?)<\/pre>/gi;
-    while (m = preRe.exec(text2)) candidates.push(m[1]);
-    const cdataRe = /<!\[CDATA\[([\s\S]*?)\]\]>/gi;
-    while (m = cdataRe.exec(text2)) candidates.push(m[1]);
-    candidates.push(text2);
-    const decode = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").trim();
-    for (const raw of candidates) {
-      const chunk = decode(raw);
-      const start = chunk.indexOf("{");
-      if (start < 0) continue;
-      try {
-        const data = JSON.parse(chunk.slice(start));
-        return normalizeTeamPresetsDocument(data);
-      } catch {
-      }
-    }
-    throw new Error("No JSON code block with sprint-report-team-presets found on the page");
-  }
-  function normalizeTeamPresetsDocument(data) {
-    if (!data || typeof data !== "object") throw new Error("Team presets JSON is not an object");
-    let list;
-    if (data.format === TEAM_PRESETS_FORMAT && Array.isArray(data.presets)) list = data.presets;
-    else if (Array.isArray(data.presets)) list = data.presets;
-    else if (Array.isArray(data)) list = data;
-    else throw new Error('Expected { format: "sprint-report-team-presets", presets: [...] }');
-    for (const p2 of list) {
-      const errs = validatePreset(p2);
-      if (errs.length) throw new Error(`Preset "${p2.name || p2.id}": ${errs.join("; ")}`);
-    }
-    return list;
-  }
-  async function fetchTeamPresets(client2, pageUrl) {
-    const id = pageIdFromWikiUrl(pageUrl);
-    if (!id) throw new Error("Team presets page URL must include a Confluence page id");
-    const origin = new URL(pageUrl, "https://example.atlassian.net").origin;
-    const page = await client2.get(`/wiki/api/v2/pages/${id}`, { query: { "body-format": "storage" } });
-    const html = page.body?.storage?.value ?? page.body?.value ?? "";
-    const raw = parseTeamPresetsFromStorage(html);
-    return raw.map((p2) => normalizeTeamPreset(p2, origin));
   }
 
   // userscript/app.js
@@ -2593,10 +2625,6 @@
   }
   async function reloadTeamPresets() {
     const url = await getTeamPresetsPageUrl();
-    if (!url) {
-      log("Set the Team presets page URL in Edit team presets, then press \u21BB team presets.", "warn");
-      return false;
-    }
     try {
       const list = await fetchTeamPresets(client(), url);
       await cacheTeamPresets(list, { pageUrl: url });
@@ -2708,7 +2736,7 @@
       $("ghPat").value = "";
       log("GitHub PAT saved (optional).", "ok");
     };
-    $("teamPresetsUrl").value = await getTeamPresetsPageUrl();
+    $("teamPresetsUrl").value = await getTeamPresetsPageUrlOverride();
     getToken().then((t) => {
       if (t) $("ghPat").placeholder = "(saved)";
     });
@@ -2746,7 +2774,7 @@
     const ui = await loadUiState();
     const startId = S.presets.some((p2) => p2.id === ui.presetId) ? ui.presetId : S.presets[0] && S.presets[0].id;
     if (!startId) {
-      log("No presets yet \u2014 set the Team presets page URL in options.", "warn");
+      log("No presets yet \u2014 sign in to Atlassian and reload team presets.", "warn");
       return;
     }
     S.preset = clone4(S.presets.find((p2) => p2.id === startId));
@@ -2791,9 +2819,10 @@ button { margin-top: 6px; cursor: pointer; } button.primary { background: #0052c
 <header><span>Sprint Test Report</span><button type="button" id="close" title="Close">\xD7</button></header>
 <main>
   <div id="settingsBox" hidden>
-    <fieldset><legend>First-run setup</legend>
-      <label>Team presets page URL</label>
-      <input type="url" id="teamPresetsUrl" placeholder="https://your-site.atlassian.net/wiki/\u2026/pages/\u2026">
+    <fieldset><legend>Setup (optional)</legend>
+      <p class="hint">Presets load from the default Confluence page automatically. Paste a different URL here only to override it (<code>/wiki/x/\u2026</code> short links work).</p>
+      <label>Team presets page URL (optional override)</label>
+      <input type="url" id="teamPresetsUrl" placeholder="https://ikigaians.atlassian.net/wiki/x/awBEb">
       <button type="button" id="saveTeamUrl" class="primary">Save URL & reload presets</button>
       <label>Optional GitHub fine-grained PAT (Contents read)</label>
       <input type="password" id="ghPat" placeholder="github_pat_\u2026">
