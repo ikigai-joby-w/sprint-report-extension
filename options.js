@@ -1,7 +1,9 @@
 import { loadPresets, savePreset, deletePreset, exportJson, parseImport, loadUiState, saveUiState,
   getTeamPresetsPageUrl, getTeamPresetsPageUrlOverride, setTeamPresetsPageUrl, cacheTeamPresets } from './lib/storage.js';
-import { fetchTeamPresets } from './lib/team-presets.js';
-import { createClient } from './lib/api.js';
+import {
+  fetchTeamPresets, isRelativeWikiPath, resolveTeamPresetsAbsoluteUrl, CONFLUENCE_ORIGIN_REQUIRED_MSG,
+} from './lib/team-presets.js';
+import { createClient, pickAtlassianOrigin } from './lib/api.js';
 import { validatePreset } from './lib/presets.js';
 import { createGitHub, getToken, setToken } from './lib/github.js';
 import { pickRelease, normalizeVersion, DEFAULT_GITHUB } from './lib/autofill.js';
@@ -198,11 +200,16 @@ let lastUi = {};
 async function refreshTeamFromConfluence() {
   const override = $('teamPresetsUrl').value.trim();
   await setTeamPresetsPageUrl(override);
-  const url = await getTeamPresetsPageUrl();
-  if (!override) msg('Override cleared — using the default team presets URL.', 'warn');
-  const base = new URL(url).origin;
-  const list = await fetchTeamPresets(createClient(base, { log: (m) => msg(m) }), url);
-  await cacheTeamPresets(list, { pageUrl: url });
+  const path = await getTeamPresetsPageUrl();
+  if (!override) msg('Override cleared — using the default team presets path.', 'warn');
+  let origin;
+  if (isRelativeWikiPath(path)) {
+    origin = await pickAtlassianOrigin();
+    if (!origin) { msg(CONFLUENCE_ORIGIN_REQUIRED_MSG, 'err'); return; }
+    resolveTeamPresetsAbsoluteUrl(path, origin);
+  } else origin = new URL(path).origin;
+  const list = await fetchTeamPresets(createClient(origin, { log: (m) => msg(m) }), path, { confluenceOrigin: origin });
+  await cacheTeamPresets(list, { pageUrl: path });
   presets = await loadPresets();
   select(presets.some((p) => p.id === cur.id) ? cur.id : presets[0].id);
   msg(`Loaded ${list.length} team preset(s).`, 'ok');
